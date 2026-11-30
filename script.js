@@ -11,6 +11,12 @@ document.addEventListener("DOMContentLoaded", () => {
     contact: 3,
   };
 
+  const PAGE_FILES = [
+    "index.html",
+    "about.html",
+    "projects.html",
+    "contact.html",
+  ];
   const pageCache = new Map();
   let isNavigating = false;
 
@@ -41,7 +47,6 @@ document.addEventListener("DOMContentLoaded", () => {
     return true;
   };
 
-  // Обновляем активные классы в шапке и блокируем клик по текущей странице
   const syncActiveLinks = (pageKey) => {
     document.querySelectorAll("a[href]").forEach((link) => {
       if (!isInternalLink(link)) return;
@@ -67,27 +72,27 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   };
 
-  // Загрузка и кэширование HTML целевой страницы
   const fetchPageHTML = async (url) => {
-    if (pageCache.has(url)) return pageCache.get(url);
-    const res = await fetch(url, { credentials: "same-origin" });
+    const cleanUrl = url.split("#")[0];
+    if (pageCache.has(cleanUrl)) return pageCache.get(cleanUrl);
+    const res = await fetch(cleanUrl, { credentials: "same-origin" });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const html = await res.text();
-    pageCache.set(url, html);
+    pageCache.set(cleanUrl, html);
     return html;
   };
 
-  // Предзагрузка страницы при наведении мыши (чтобы переход был мгновенным)
-  const prefetchUrl = (link) => {
-    if (window.location.protocol === "file:" || !isInternalLink(link)) return;
-    const url = new URL(link.getAttribute("href"), window.location.href);
-    if (getPageKeyFromPath(url.pathname) === currentPageKey) return;
-    if (!pageCache.has(url.href)) {
-      fetchPageHTML(url.href).catch(() => {});
-    }
+  // Фоновая предзагрузка всех страниц сайта, чтобы на GitHub Pages не было задержек
+  const warmUpCache = () => {
+    if (window.location.protocol === "file:") return;
+    PAGE_FILES.forEach((file) => {
+      const url = new URL(file, window.location.href).href;
+      if (!pageCache.has(url)) {
+        fetchPageHTML(url).catch(() => {});
+      }
+    });
   };
 
-  // Закрытие мобильного меню
   const closeMobileMenu = () => {
     if (!mobileMenu || !burgerBtn) return;
     mobileMenu.classList.remove("is-open");
@@ -95,7 +100,86 @@ document.addEventListener("DOMContentLoaded", () => {
     burgerBtn.setAttribute("aria-expanded", "false");
   };
 
-  // Основная функция бесшовного SPA-перехода
+  // Анимация ухода текущих элементов (фиксируется в конечной точке без отскока)
+  const animateOutElements = (hero, slides, movingRight) => {
+    const animations = [];
+    const exitX = movingRight ? "-48px" : "48px";
+
+    if (hero) {
+      const anim = hero.animate(
+        [
+          { transform: "translate3d(0, 0, 0)" },
+          { transform: "translate3d(0, -100%, 0)" },
+        ],
+        {
+          duration: 320,
+          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+          fill: "forwards",
+        },
+      );
+      animations.push(anim.finished);
+    }
+
+    slides.forEach((el) => {
+      const anim = el.animate(
+        [
+          { opacity: 1, transform: "translate3d(0, 0, 0)" },
+          { opacity: 0, transform: `translate3d(${exitX}, 0, 0)` },
+        ],
+        {
+          duration: 280,
+          easing: "cubic-bezier(0.4, 0, 0.2, 1)",
+          fill: "forwards",
+        },
+      );
+      animations.push(anim.finished);
+    });
+
+    return Promise.all(animations);
+  };
+
+  // Анимация появления новых элементов (заблокирована в стартовой точке до первого кадра)
+  const animateInElements = (hero, slides, movingRight) => {
+    const enterX = movingRight ? "48px" : "-48px";
+
+    if (hero) {
+      const anim = hero.animate(
+        [
+          { transform: "translate3d(0, -100%, 0)" },
+          { transform: "translate3d(0, 0, 0)" },
+        ],
+        {
+          duration: 600,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "both",
+        },
+      );
+      anim.onfinish = () => {
+        hero.style.transform = "";
+        anim.cancel();
+      };
+    }
+
+    slides.forEach((el) => {
+      const anim = el.animate(
+        [
+          { opacity: 0, transform: `translate3d(${enterX}, 0, 0)` },
+          { opacity: 1, transform: "translate3d(0, 0, 0)" },
+        ],
+        {
+          duration: 520,
+          easing: "cubic-bezier(0.22, 1, 0.36, 1)",
+          fill: "both",
+        },
+      );
+      anim.onfinish = () => {
+        el.style.opacity = "";
+        el.style.transform = "";
+        anim.cancel();
+      };
+    });
+  };
+
   const navigateTo = async (targetHref, { pushHistory = true } = {}) => {
     if (isNavigating) return;
 
@@ -105,7 +189,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     closeMobileMenu();
 
-    // Откат на обычный переход, если открыто локально через file://
     if (window.location.protocol === "file:") {
       window.location.href = targetUrl.href;
       return;
@@ -117,7 +200,6 @@ document.addEventListener("DOMContentLoaded", () => {
     const toIdx = PAGE_ORDER[targetPageKey] ?? 0;
     const movingRight = toIdx >= fromIdx;
 
-    // 1. Параллельно начинаем загрузку новой страницы и анимацию ухода текущей
     const fetchPromise = fetchPageHTML(targetUrl.href);
 
     const currentHero = main?.querySelector(".br-hero");
@@ -127,34 +209,20 @@ document.addEventListener("DOMContentLoaded", () => {
         )
       : [];
 
-    if (currentHero) {
-      currentHero.classList.remove("hero-enter-active", "hero-enter-from-top");
-      currentHero.classList.add("hero-leave-to-top");
-    }
-
-    currentSlides.forEach((el) => {
-      el.classList.add("page-slide-target");
-      el.classList.remove(
-        "page-enter-active",
-        "page-enter-from-left",
-        "page-enter-from-right",
-      );
-      el.classList.add(
-        movingRight ? "page-leave-to-left" : "page-leave-to-right",
-      );
-    });
-
-    const leaveDelay = new Promise((resolve) => setTimeout(resolve, 320));
+    const leavePromise = animateOutElements(
+      currentHero,
+      currentSlides,
+      movingRight,
+    );
 
     let html;
     try {
-      [html] = await Promise.all([fetchPromise, leaveDelay]);
+      [html] = await Promise.all([fetchPromise, leavePromise]);
     } catch {
       window.location.href = targetUrl.href;
       return;
     }
 
-    // 2. Парсим новую страницу в памяти (без мерцания в DOM)
     const doc = new DOMParser().parseFromString(html, "text/html");
     const newMain = doc.querySelector("main");
     const newHeader = doc.querySelector(".site-header");
@@ -165,7 +233,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // 3. Плавно меняем цвет шапки (она остаётся в DOM, поэтому переход 100% плавный)
+    // Плавная смена цвета верхней шапки
     if (header && newHeader) {
       header.classList.toggle(
         "header-dark",
@@ -181,27 +249,24 @@ document.addEventListener("DOMContentLoaded", () => {
       mobileMenu.innerHTML = newMobileMenu.innerHTML;
     }
 
-    // 4. Подготавливаем стартовые классы анимации ДО вставки в DOM
-    const newMainClasses = newMain.getAttribute("class") || "";
-    main.setAttribute("class", newMainClasses);
-
+    // Ставим жёсткие стартовые стили ДО вставки в DOM, чтобы исключить любой кадр мерцания
+    const enterX = movingRight ? "48px" : "-48px";
     const fragment = document.createDocumentFragment();
-    const enterClass = movingRight
-      ? "page-enter-from-right"
-      : "page-enter-from-left";
     const incomingNodes = Array.from(newMain.children);
 
     incomingNodes.forEach((node) => {
       if (node.classList.contains("br-hero")) {
-        node.classList.add("hero-enter-from-top");
+        node.style.transform = "translate3d(0, -100%, 0)";
       } else {
-        node.classList.add("page-slide-target", enterClass);
+        node.style.opacity = "0";
+        node.style.transform = `translate3d(${enterX}, 0, 0)`;
       }
       fragment.appendChild(node);
     });
 
-    // 5. Мгновенно подменяем содержимое <main> и обновляем URL
+    main.setAttribute("class", newMain.getAttribute("class") || "");
     main.replaceChildren(fragment);
+
     document.title = doc.title;
     document.body.dataset.page = targetPageKey;
     currentPageKey = targetPageKey;
@@ -213,62 +278,35 @@ document.addEventListener("DOMContentLoaded", () => {
 
     window.scrollTo({ top: 0, behavior: "instant" });
 
-    // Принудительный reflow, чтобы браузер зафиксировал стартовую позицию без рывка
-    void main.offsetWidth;
-
-    // 6. Запускаем плавный выезд нового контента и шторки .br-hero
     const newHero = main.querySelector(".br-hero");
     const newSlides = Array.from(main.children).filter(
       (el) => !el.classList.contains("br-hero"),
     );
 
-    if (newHero) {
-      newHero.classList.add("hero-enter-active");
-      newHero.classList.remove("hero-enter-from-top");
-    }
-
-    newSlides.forEach((el) => {
-      el.classList.add("page-enter-active");
-      el.classList.remove(enterClass);
+    requestAnimationFrame(() => {
+      animateInElements(newHero, newSlides, movingRight);
+      setTimeout(() => {
+        isNavigating = false;
+      }, 610);
     });
-
-    setTimeout(() => {
-      if (newHero) newHero.classList.remove("hero-enter-active");
-      newSlides.forEach((el) => el.classList.remove("page-enter-active"));
-      isNavigating = false;
-    }, 600);
   };
 
-  // Сохраняем текущую страницу в кэш и историю сразу при загрузке
   if (window.location.protocol !== "file:") {
-    pageCache.set(window.location.href, document.documentElement.outerHTML);
+    pageCache.set(
+      window.location.href.split("#")[0],
+      document.documentElement.outerHTML,
+    );
     history.replaceState({ pageKey: currentPageKey }, "", window.location.href);
+    setTimeout(warmUpCache, 250);
   }
   syncActiveLinks(currentPageKey);
 
-  // Кнопки «Назад / Вперёд» в браузере
   window.addEventListener("popstate", () => {
     navigateTo(window.location.href, { pushHistory: false });
   });
 
-  // Делегирование наведения для предзагрузки страниц
-  document.addEventListener("mouseover", (e) => {
-    const link = e.target.closest("a[href]");
-    if (link) prefetchUrl(link);
-  });
-
-  document.addEventListener(
-    "touchstart",
-    (e) => {
-      const link = e.target.closest("a[href]");
-      if (link) prefetchUrl(link);
-    },
-    { passive: true },
-  );
-
-  // Единый обработчик кликов (ссылки, аккордеон команды, копирование контактов)
   document.addEventListener("click", async (e) => {
-    // 1. Аккордеон на странице «О команде»
+    // Аккордеон участников
     const trigger = e.target.closest(".br-member-trigger");
     if (trigger) {
       const card = trigger.closest("[data-member]");
@@ -288,7 +326,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // 2. Кнопки копирования на странице контактов
+    // Копирование контактов
     const copyBtn = e.target.closest(".copy-btn");
     if (copyBtn) {
       const text = copyBtn.getAttribute("data-copy");
@@ -306,7 +344,7 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // 3. Внутренние ссылки навигации
+    // Переходы между страницами
     const link = e.target.closest("a[href]");
     if (!link || !isInternalLink(link)) return;
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -315,7 +353,6 @@ document.addEventListener("DOMContentLoaded", () => {
     navigateTo(link.getAttribute("href"));
   });
 
-  // Бургер-меню для мобильных устройств
   if (burgerBtn && mobileMenu) {
     burgerBtn.addEventListener("click", () => {
       const isOpen = mobileMenu.classList.toggle("is-open");
