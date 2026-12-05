@@ -46,6 +46,7 @@ body {
 main {
   flex: 1;
   position: relative;
+  z-index: 1;
   overflow-x: hidden;
   overflow: clip;
 }
@@ -105,13 +106,9 @@ svg {
   display: inline-flex;
   align-items: center;
   color: inherit;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.brand:hover {
-  opacity: 0.85;
+  user-select: none;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .brand-logo {
@@ -120,6 +117,136 @@ svg {
   aspect-ratio: 250 / 56;
   display: block;
   flex-shrink: 0;
+  overflow: visible;
+}
+
+@media (min-width: 768px) {
+  .brand-logo {
+    width: 143px;
+    height: 32px;
+  }
+}
+
+/* Только синий кристалл слегка загорается при наведении */
+.brand-logo .apex-crystal {
+  transition: filter 0.35s ease;
+}
+
+.brand-logo .apex-crystal-facet {
+  opacity: 0.45;
+  transition: opacity 0.35s ease;
+}
+
+@media (hover: hover) {
+  .brand:hover .apex-crystal {
+    filter: drop-shadow(0 0 6px rgba(29, 99, 255, 0.75)) brightness(1.15);
+  }
+
+  .brand:hover .apex-crystal-facet {
+    opacity: 0.92;
+  }
+}
+
+/* ================= ПАСХАЛКА: ГРАФИК ДО ВЕРШИНЫ APEX ================= */
+.apex-chart-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  opacity: 1;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.apex-chart-overlay.is-fading {
+  opacity: 0;
+}
+
+.apex-chart-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.apex-flash-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+.apex-flash-star {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+.apex-flash-label {
+  font-family: "JetBrains Mono", monospace;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  fill: #1d63ff;
+  opacity: 0;
+}
+
+.apex-chart-overlay.is-apex-hit .apex-flash-ring {
+  animation: apexRingBurst 1.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.apex-chart-overlay.is-apex-hit .apex-flash-star {
+  animation: apexStarFlash 1.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.apex-chart-overlay.is-apex-hit .apex-flash-label {
+  animation: apexLabelFade 1.95s ease forwards;
+}
+
+@keyframes apexRingBurst {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.3);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(3.8);
+  }
+}
+
+@keyframes apexStarFlash {
+  0% {
+    opacity: 0;
+    transform: scale(0.25) rotate(0deg);
+  }
+  18% {
+    opacity: 1;
+    transform: scale(1.3) rotate(20deg);
+  }
+  72% {
+    opacity: 1;
+    transform: scale(1.05) rotate(45deg);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.65) rotate(60deg);
+  }
+}
+
+@keyframes apexLabelFade {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  15% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  82% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 
 @media (min-width: 768px) {
@@ -1378,4 +1505,192 @@ body[data-page="home"] .brand {
 
 .site-footer p {
   margin: 0;
+}
+
+/* ================= ПАСХАЛКА: АРКАНОИД + ЧЁРНАЯ ДЫРА ================= */
+html.apex-game-lock,
+body.apex-game-active {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+/* Чтобы засасываемые элементы не обрезались у границ main */
+body.apex-game-active main {
+  overflow: visible;
+}
+
+.brand {
+  transition:
+    transform 0.55s var(--ease-expo),
+    opacity 0.35s ease;
+}
+
+body.apex-game-active .brand {
+  transform: translateY(-90px);
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Навбар остаётся видимым (не тускнеет), но переходы заблокированы */
+body.apex-game-active .desktop-nav,
+body.apex-game-active .header-actions {
+  pointer-events: none;
+}
+
+.apex-word-piece {
+  display: inline-block;
+}
+
+.stack-pill {
+  transition:
+    opacity 0.25s ease,
+    transform 0.25s ease;
+}
+
+.stack-pill.apex-pill-destroyed {
+  opacity: 0;
+  transform: scale(0.65);
+  pointer-events: none;
+}
+
+.apex-game-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 140;
+  touch-action: none;
+  cursor: none;
+}
+
+.apex-sucked-el {
+  pointer-events: none !important;
+  transform-origin: center center;
+}
+
+.apex-restore-el {
+  transition:
+    transform 0.9s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.9s ease,
+    filter 0.9s ease !important;
+}
+
+/* Чёрный экран после взрыва чёрной дыры (3 сек + плавное просветление) */
+.apex-blackout-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: #000000;
+  opacity: 0;
+  pointer-events: all;
+  transition: opacity 0.18s ease-out;
+}
+
+.apex-blackout-screen.is-black {
+  opacity: 1;
+}
+
+.apex-blackout-screen.is-fading {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.apex-shake-light {
+  animation: apexShake 0.24s ease;
+}
+
+.apex-shake-heavy {
+  animation: apexShakeHeavy 0.38s ease;
+}
+
+@keyframes apexShake {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-4px, 2px);
+  }
+  50% {
+    transform: translate(4px, -2px);
+  }
+  75% {
+    transform: translate(-2px, 2px);
+  }
+}
+
+@keyframes apexShakeHeavy {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  20% {
+    transform: translate(-12px, 6px);
+  }
+  40% {
+    transform: translate(12px, -6px);
+  }
+  60% {
+    transform: translate(-8px, 4px);
+  }
+  80% {
+    transform: translate(6px, -3px);
+  }
+}
+
+/* Значок звука слева вверху (для всех устройств) */
+.apex-sound-btn {
+  position: fixed;
+  top: 17px;
+  left: 16px;
+  z-index: 170;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid #27272a;
+  cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease,
+    opacity 0.2s ease;
+}
+
+.apex-sound-btn:hover {
+  background: #ffffff;
+  color: #0a0a0a;
+  border-color: #0a0a0a;
+}
+
+.apex-sound-btn.is-muted {
+  color: #71717a;
+}
+
+/* Чистый крестик выхода справа вверху — ТОЛЬКО на телефонах */
+.apex-mobile-exit {
+  display: none;
+  position: fixed;
+  top: 17px;
+  right: 16px;
+  z-index: 170;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  background: #0a0a0a;
+  color: #ffffff;
+  border: 1px solid #27272a;
+  font-family: "JetBrains Mono", monospace;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .apex-mobile-exit {
+    display: inline-flex;
+  }
 }

@@ -181,7 +181,7 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   const navigateTo = async (targetHref, { pushHistory = true } = {}) => {
-    if (isNavigating) return;
+    if (isNavigating || window.__apexGameActive) return;
 
     const targetUrl = new URL(targetHref, window.location.href);
     const targetPageKey = getPageKeyFromPath(targetUrl.pathname);
@@ -238,10 +238,6 @@ document.addEventListener("DOMContentLoaded", () => {
       header.classList.toggle(
         "header-dark",
         newHeader.classList.contains("header-dark"),
-      );
-      header.classList.toggle(
-        "header-slate",
-        newHeader.classList.contains("header-slate"),
       );
     }
 
@@ -302,6 +298,10 @@ document.addEventListener("DOMContentLoaded", () => {
   syncActiveLinks(currentPageKey);
 
   window.addEventListener("popstate", () => {
+    if (window.__apexGameActive) {
+      history.pushState({ pageKey: currentPageKey }, "", window.location.href);
+      return;
+    }
     navigateTo(window.location.href, { pushHistory: false });
   });
 
