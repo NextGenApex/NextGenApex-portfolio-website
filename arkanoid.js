@@ -712,7 +712,7 @@
       recoil: 0,
     };
 
-    const baseSpeed = isMobile() ? 4.8 : 7.6;
+    const baseSpeed = isMobile() ? 4 : 7.6;
     const ball = {
       x: paddle.x,
       y: paddle.y - paddle.h / 2 - 9,
@@ -736,7 +736,7 @@
       maxHp: crystalMaxHp,
       x: W / 2,
       y: headerH + (isMobile() ? 118 : 152),
-      size: isMobile() ? 38 : 48,
+      size: isMobile() ? 28 : 48,
       hitCooldown: 0,
       flash: 0,
       halves: [
@@ -1461,7 +1461,7 @@
       const mobile = isMobile();
       crystal.x = W / 2;
       const targetCrystalY = headerH + (mobile ? 118 : 152);
-      crystal.size = mobile ? 36 : 46;
+      crystal.size = mobile ? 28 : 46;
       blackhole.minRadius = mobile ? 16 : 22;
       blackhole.maxRadius = mobile ? 72 : 110;
       blackhole.spin += (0.032 + blackhole.unstable * 0.085) * dt;
@@ -1586,8 +1586,8 @@
           ) {
             const hitPos = (ball.x - paddle.x) / (paddle.w / 2);
             const speed = Math.min(
-              Math.hypot(ball.vx, ball.vy) * 1.01,
-              baseSpeed * 1.44,
+              Math.hypot(ball.vx, ball.vy) * 1.005,
+              baseSpeed * 1.2,
             );
             const angle = hitPos * (Math.PI / 3);
             ball.vx = Math.sin(angle) * speed;
