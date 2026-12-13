@@ -596,7 +596,15 @@ body[data-page="home"] .brand {
   font-size: 0.85rem;
   font-weight: 600;
   color: #27272a;
+  white-space: nowrap; /* Запрещает разрыв длинных тегов вроде "HTML / CSS / JS" на две строки на узких экранах */
+  transition: transform 0.2s ease, border-color 0.2s ease; /* Плавный отклик при наведении */
 }
+
+.stack-pill:hover {
+  transform: translateY(-2px);
+  border-color: #a1a1aa;
+}
+
 
 .section {
   padding: 64px 0;
